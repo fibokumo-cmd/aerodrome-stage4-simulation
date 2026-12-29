@@ -63,7 +63,7 @@ def test_read_error_is_not_converted_to_zero():
         observed_at=110,
         pools={"pool-a": PoolObservation("pool-a", read_error="fixture read failure")},
     )
-    state = MonitorState(previous_balances={"pool-a": 100})
+    state = MonitorState(last_block=10, previous_balances={"pool-a": 100})
     result = run_offline_cycle(config(), state, observation)
     assert result.observation.balances_raw == {}
     assert result.observation.read_errors["pool-a"] == "fixture read failure"
@@ -72,9 +72,9 @@ def test_read_error_is_not_converted_to_zero():
 
 
 def test_incoming_state_is_not_mutated():
-    state = MonitorState(previous_balances={"pool-a": 100})
+    state = MonitorState(last_block=10, previous_balances={"pool-a": 100})
     run_offline_cycle(config(), state, batch(11, 110, 105))
-    assert state.last_block is None
+    assert state.last_block == 10
     assert state.previous_balances == {"pool-a": 100}
 
 
@@ -103,3 +103,55 @@ def test_event_summaries_remain_context_only():
     )
     assert result.poll_result.pools[0].status == "alert_delivered"
     assert "does not prove causation" in result.poll_result.pools[0].note
+
+
+def test_duplicate_and_stale_blocks_are_rejected():
+    state = MonitorState(last_block=10, previous_balances={"pool-a": 100})
+    for block in (10, 9):
+        with pytest.raises(ValueError, match="strictly advance"):
+            run_offline_cycle(config(), state, batch(block, 110, 120))
+
+
+@pytest.mark.parametrize("threshold", [-0.1, 0, float("nan"), float("inf"), True, "0.1"])
+def test_invalid_thresholds_are_rejected(threshold):
+    with pytest.raises(ValueError, match="threshold_fraction"):
+        run_offline_cycle([PoolConfig("pool-a", threshold, 60)], MonitorState(), batch(1, 100))
+
+
+@pytest.mark.parametrize("cooldown", [-1, True, 1.5, "60"])
+def test_invalid_cooldowns_are_rejected(cooldown):
+    with pytest.raises(ValueError, match="cooldown_seconds"):
+        run_offline_cycle([PoolConfig("pool-a", 0.1, cooldown)], MonitorState(), batch(1, 100))
+
+
+@pytest.mark.parametrize("name", ["", " ", None])
+def test_invalid_pool_names_are_rejected(name):
+    with pytest.raises(ValueError, match="pool names"):
+        run_offline_cycle([PoolConfig(name, 0.1, 60)], MonitorState(), batch(1, 100))
+
+
+@pytest.mark.parametrize("block, timestamp", [(True, 100), (-1, 100), (1.5, 100), (1, True), (1, -1), (1, 1.5)])
+def test_invalid_block_or_timestamp_is_rejected(block, timestamp):
+    with pytest.raises(ValueError):
+        run_offline_cycle(config(), MonitorState(), batch(block, timestamp))
+
+
+def test_unconfigured_observation_pool_is_rejected():
+    observation = ObservationBatch(
+        source="fixture",
+        block_number=1,
+        observed_at=100,
+        pools={
+            "pool-a": PoolObservation("pool-a", balance_raw=100),
+            "pool-extra": PoolObservation("pool-extra", balance_raw=200),
+        },
+    )
+    with pytest.raises(ValueError, match="unconfigured pools"):
+        run_offline_cycle(config(), MonitorState(), observation)
+
+
+def test_zero_balance_remains_a_baseline_boundary():
+    state = MonitorState(last_block=1, previous_balances={"pool-a": 0})
+    result = run_offline_cycle(config(), state, batch(2, 101, 1000), {"pool-a": True})
+    assert result.poll_result.pools[0].status == "baseline_set"
+    assert result.deliveries == ()
