@@ -79,9 +79,11 @@ event Mint(address indexed sender, uint256 amount0, uint256 amount1);
 - `amount0`, `amount1`: token amounts added to the pool for this liquidity mint.
 - These values are raw token units.
 
-Important limitation: this event does not contain the LP-token recipient passed to `mint(address to)`. It is therefore not sufficient on its own to attribute the liquidity position to a wallet. LP-token Transfer logs and/or transaction-level context are separate evidence and must not be guessed from `sender`.
+The Mint event does not contain the LP-token recipient passed to `mint(address to)`. Decode the pool's ERC-20 `Transfer(address indexed from, address indexed to, uint256 value)` logs to observe LP-token issuance. On the first mint, the implementation permanently mints `MINIMUM_LIQUIDITY = 10**3` LP units to `address(1)`; the remaining liquidity is minted to the requested recipient. Do not interpret the `address(1)` transfer as a user deposit or beneficial owner. Transfer logs are separate evidence and should be joined by transaction and log order, not guessed from Mint.sender.
 
 ### 3.3 Burn
+
+The pool is also the ERC-20 LP token contract. Decode its standard ERC-20 `Transfer(address indexed from, address indexed to, uint256 value)` logs alongside the protocol-specific Burn event. On a normal burn, LP tokens are transferred to the pool and then burned from the pool to `address(0)`. This provides LP-token movement evidence, but does not by itself prove beneficial ownership of a position.
 
 ```solidity
 event Burn(
@@ -98,7 +100,28 @@ event Burn(
 
 The recipient is not necessarily the LP position owner. Preserve sender and recipient as separate fields.
 
-### 3.4 Sync
+### 3.4 Fees
+
+```solidity
+event Fees(address indexed sender, uint256 amount0, uint256 amount1);
+```
+
+- `sender`: immediate caller recorded by the pool.
+- `amount0`, `amount1`: fee amounts transferred out of the pool's core balances to its PoolFees contract, in raw token units.
+- In the Basic Pool `swap()` implementation, `_update0()` and/or `_update1()` emit Fees before the reserve update. The normal log sequence for a fee-charging swap is therefore `Fees` → `Sync` → `Swap`; a zero-fee swap may omit Fees.
+- Fees is accounting context for a swap, not additional trading volume. Do not add Fees amounts to Swap input volume; doing so double-counts part of the input.
+- Preserve Fees as its own event record and associate it with the surrounding pool/transaction/log sequence. Do not assume every Fees event necessarily corresponds to a Swap without checking the transaction's other logs and call context.
+
+### 3.5 Claim
+
+```solidity
+event Claim(address indexed sender, address indexed recipient, uint256 amount0, uint256 amount1);
+```
+
+- Records a claim of accumulated pool fees by a recipient.
+- Preserve it in the activity/audit stream, but exclude it from swap volume and whale-swap calculations.
+
+### 3.6 Sync
 
 ```solidity
 event Sync(uint256 reserve0, uint256 reserve1);
@@ -108,9 +131,9 @@ event Sync(uint256 reserve0, uint256 reserve1);
 - Use Sync as reserve-state context, not as a trade or volume event.
 - Do not count Sync as volume.
 
-Ordering detail from the Basic Pool implementation: `_update()` emits `Sync`; the calling `mint()`, `burn()`, or `swap()` then emits its corresponding event. Within the same transaction, the Sync log therefore precedes the associated Mint/Burn/Swap log. The decoder should preserve log order and maintain reserve state by (block, transaction index, log index). A prior Sync state is needed to calculate pre-event reserves for pool-relative sizing; the Sync emitted by the current operation is the post-update state.
+Ordering detail from the Basic Pool implementation: `_update()` emits `Sync`; the calling `mint()`, `burn()`, or `swap()` then emits its corresponding event. Within the same transaction, the Sync log therefore precedes the associated Mint/Burn/Swap log. The decoder should preserve log order and maintain reserve state by (block, transaction index, log index). For a fee-charging swap, the expected sequence is Fees → Sync → Swap. A prior Sync state is needed to calculate pre-event reserves for pool-relative sizing; the Sync emitted by the current operation is the post-update state. Multiple swaps against the same pool can occur in one transaction, so update the reserve state after each ordered log sequence, not once per transaction.
 
-### 3.5 PoolCreated (factory)
+### 3.7 PoolCreated (factory)
 
 ```solidity
 event PoolCreated(
@@ -133,6 +156,18 @@ Pool discovery should begin with verified factory `PoolCreated` logs, then valid
 
 ## 4. Pool identity and token metadata
 
+### 4.1 Base deployment candidate
+
+The Aerodrome contracts repository README deployment table currently lists the Basic PoolFactory on Base as:
+
+`0x420DD381b31aEf6683db6B902084cB0FFECe40Da`
+
+Source: https://github.com/aerodrome-finance/contracts#deployment
+
+Treat this as the documented deployment candidate, not as sufficient verification by itself. Before fixture collection, confirm the address on BaseScan, verify its published source/bytecode and factory interface, and pin the exact upstream repository commit whose source corresponds to the verified deployment. Also verify the selected pool's `factory()` returns this address and that the factory recognizes it via `isPool(pool)`. If source/bytecode or deployment version cannot be matched confidently, stop and resolve that discrepancy before querying logs.
+
+
+
 A normalized pool record should include:
 
 - `chain_id` (Base is 8453; chain namespace representation in the existing schema is `eip155:8453`)
@@ -150,6 +185,11 @@ Token addresses and decimals must be checked against the pool's on-chain metadat
 ## 5. Analytics semantics
 
 ### 5.1 Swap volume
+
+The pool's `Swap.amount0In/amount1In` values are calculated from observed balances after output transfers and any callback, relative to the prior reserves less output. Consequently, input can include tokens transferred to the pool before the swap call, and can include repayment delivered during a flash-swap callback. It is not necessarily a clean measure of an end user's isolated transfer.
+
+Preserve both input fields exactly. Flag unusual cases for separate handling when both input amounts are nonzero. Where transaction input is available, decode the pool's `swap()` call and flag non-empty callback `data`; the event log itself does not contain that field. These flags are diagnostic classifications, not grounds to discard the raw event.
+
 
 The source of truth is the Swap event, not reserve deltas.
 
@@ -175,6 +215,8 @@ Candidate configurable rules:
 - pool-relative threshold based on the input amount compared with the corresponding **pre-swap** reserve.
 
 Lauki suggested exploring a 1–2% reserve-relative threshold. This is a starting hypothesis for review, not an accepted global default. Thresholds must be configurable per pool and versioned.
+
+Use distinct configurable threshold policies for stable and volatile pools. A fixed 1–2% reserve ratio should not be treated as a universal threshold: stable and volatile curves have different price-impact behavior. The first implementation may use separate mode-specific reserve-ratio thresholds; a later refinement can use estimated price impact based on the pool's stable/volatile invariant and pre-swap state. Store the policy version and pool mode with every signal.
 
 For a normal one-sided-input swap, the pool-relative ratio is:
 
@@ -210,8 +252,8 @@ Before collection:
 2. Verify the chosen Aerodrome Basic Pool factory address and deployment/version from official records.
 3. Select one Basic Pool from factory-discovered pools and independently verify its factory/tokens/mode.
 4. Choose a bounded historical block interval representing approximately one day, with provider range limits respected.
-5. Query factory PoolCreated only if needed for discovery, then query the selected pool for Swap, Mint, Burn and Sync logs.
-6. Preserve raw responses as local fixtures; do not publish provider credentials.
+5. Query the selected pool for Swap, Mint, Burn, Fees, Claim, Sync, and ERC-20 Transfer logs. Include the factory's PoolCreated event when discovering pools.
+6. Preserve raw responses as local fixtures; do not publish provider credentials. For Swap records, optionally enrich with transaction input so the decoder can flag non-empty `data` supplied to the pool's `swap()` call. The event alone does not expose the `data` bytes.
 7. Record whether the provider supports a safe block tag. If using a recent range, use an explicit conservative block lag and record the exact block/hash boundary. Historical fixture analysis should be repeatable from saved logs without an RPC connection.
 
 A reorg/finality policy is still required before a continuous service. For this initial historical fixture exercise, record block hashes and avoid treating the newest unfinalized range as immutable.
@@ -222,13 +264,13 @@ A normalized log record should contain:
 
 - `schema_version`
 - `chain_id`
-- `event_type` (`swap`, `mint`, `burn`, `sync`, `pool_created`)
+- `event_type` (`swap`, `mint`, `burn`, `fees`, `claim`, `sync`, `transfer`, `pool_created`)
 - `pool_address` (nullable for factory PoolCreated)
 - `factory_address` (where applicable)
 - `token0_address`, `token1_address` (where known)
 - `stable` (where known)
 - `sender`, `recipient` (only where defined by that event)
-- all event-specific raw integer amounts
+- all event-specific raw integer amounts (including Fees and Claim; never mix them into swap volume)\n- ERC-20 LP-token Transfer fields (`from`, `to`, `value`) for the pool contract
 - `transaction_from` (enrichment from transaction lookup, not the log itself)
 - `transaction_hash`, `transaction_index`, `log_index`
 - `block_number`, `block_hash`
@@ -245,7 +287,18 @@ Missing or unavailable enrichment must remain null/explicitly unavailable; never
 - A production indexer, live polling service, dashboard, or notification integration.
 - Rewriting the existing Stage 4 simulator before the event contract is reviewed.
 
-## 10. Review questions for Lauki
+## 10. Review outcome and remaining decisions
+
+Lauki's text-only review confirmed the five original event signatures and indexed fields against Aerodrome's `Pool.sol`, `IPool.sol`, and `PoolFactory.sol`. The following additions are incorporated from that review: Fees and Claim events, LP-token Transfer logs, reserve seeding, per-log reserve chaining for multi-swap transactions, unusual-input/flash-callback flags, separate stable/volatile threshold policies, and the Base PoolFactory deployment candidate.
+
+Remaining verification gates before the fixture pass:
+
+1. Match the deployed Base PoolFactory and Basic Pool implementation to verified BaseScan source/bytecode and pin the corresponding repository commit.
+2. Choose a pool discovered from that verified factory and validate its `factory()`, `token0()`, `token1()`, `stable()`, and factory `isPool()` result.
+3. Establish the one-day block interval and reserve seed strategy.
+4. Use read-only RPC methods only; store raw logs and provenance locally.
+
+## 11. Review questions / implementation gates
 
 Please review this specification before implementation, especially:
 
@@ -256,4 +309,4 @@ Please review this specification before implementation, especially:
 5. Are there additional Basic Pool events or edge cases that should be captured in the first fixture set?
 6. Which authoritative deployment registry/source should pin the exact Base factory address and implementation version?
 
-No decoder or live data integration should be built until this review and deployment selection are complete.
+The event contract is ready for a bounded, read-only fixture collection pass once the deployment and pool checks above are completed. Decoder implementation and continuous ingestion remain gated on fixture inspection.
