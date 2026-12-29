@@ -6,6 +6,8 @@ observation batch and explicit mock delivery outcomes; it performs no I/O.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import base64
+import json
 import math
 from typing import Any
 
@@ -65,6 +67,35 @@ def _validate_configs(configs: list[PoolConfig]) -> set[str]:
     return names
 
 
+def _alert_identifier(source: str, block_number: int, pool_id: str) -> str:
+    """Encode identity components without delimiter ambiguity."""
+    canonical = json.dumps(
+        [source, block_number, pool_id],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    token = base64.urlsafe_b64encode(canonical).decode("ascii").rstrip("=")
+    return f"offline:v2:{token}"
+
+
+def _validate_event_summaries(
+    event_summaries: dict[str, tuple] | None,
+    configured_names: set[str],
+) -> dict[str, tuple]:
+    if event_summaries is None:
+        return {}
+    if not isinstance(event_summaries, dict):
+        raise ValueError("event_summaries must be a dictionary")
+    for pool_id, summaries in event_summaries.items():
+        if not isinstance(pool_id, str) or not pool_id.strip():
+            raise ValueError("event summary pool IDs must be non-empty strings")
+        if pool_id not in configured_names:
+            raise ValueError("event summaries supplied for an unknown pool")
+        if not isinstance(summaries, tuple):
+            raise ValueError("each event summary collection must be a tuple")
+    return event_summaries
+
+
 def run_offline_cycle(
     configs: list[PoolConfig],
     state: MonitorState,
@@ -79,8 +110,11 @@ def run_offline_cycle(
     advance. Restored state must refer only to currently configured pools.
     A missing delivery outcome suppresses delivery; explicit booleans are
     mock outcomes only. The caller's state is copied and never mutated.
+    Event summaries are optional tuples keyed only by configured pool IDs;
+    they remain contextual metadata and do not establish causation.
     """
     configured_names = _validate_configs(configs)
+    validated_events = _validate_event_summaries(event_summaries, configured_names)
     if not isinstance(state, MonitorState):
         raise ValueError("state must be a MonitorState")
     if not isinstance(batch, ObservationBatch):
@@ -139,7 +173,7 @@ def run_offline_cycle(
         block_number=observation.block_number,
         balances_raw=observation.balances_raw,
         delivery_results=outcomes,
-        event_summaries=event_summaries,
+        event_summaries=validated_events,
     )
     # The Stage 4 poll engine remains unaware of orchestration timestamps.
     poll_result.state.last_observed_at = observation.observed_at
@@ -151,9 +185,8 @@ def run_offline_cycle(
         if pool_result.change_fraction is None:
             raise ValueError("alert result is missing its change fraction")
 
-        alert_id = (
-            f"offline:{observation.source}:"
-            f"{observation.block_number}:{pool_result.pool}"
+        alert_id = _alert_identifier(
+            observation.source, observation.block_number, pool_result.pool
         )
         attempt_id = f"{alert_id}:attempt-1"
         intent = AlertIntent(
