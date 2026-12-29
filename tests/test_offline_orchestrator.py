@@ -4,6 +4,7 @@ from src.alert_contract import AlertIntent
 from src.monitor_simulator import MonitorState, PoolConfig
 from src.observation_adapter import ObservationBatch, PoolObservation
 from src.offline_orchestrator import run_offline_cycle
+from src.state_store import restore_state
 
 
 def config():
@@ -196,7 +197,14 @@ def test_equal_observation_timestamp_is_allowed_for_later_block():
 
 
 def test_v1_restored_state_can_continue_and_is_upgraded():
-    legacy_state = MonitorState(last_block=10, previous_balances={"pool-a": 100})
+    legacy_snapshot = {
+        "schema_version": 1,
+        "last_block": 10,
+        "previous_balances": {"pool-a": 100},
+        "last_successful_alert_at": {},
+    }
+    legacy_state = restore_state(legacy_snapshot)
+    assert legacy_state.last_observed_at is None
     result = run_offline_cycle(config(), legacy_state, batch(11, 110, 100))
     assert result.state_snapshot["schema_version"] == 2
     assert result.state_snapshot["last_observed_at"] == 110
