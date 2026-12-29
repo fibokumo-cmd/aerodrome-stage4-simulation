@@ -24,7 +24,8 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `STAGE5G_POLICY_DECISIONS.md`: accepted policy decisions and known limitations.
 - `STAGE5H_STATE_INTEGRITY.md`: state schema migration and cross-cycle integrity rules.
 - `STAGE5I_RECOVERY_REPLAY.md`: snapshot recovery, replay boundaries, and durability limitations.
-- `STAGE5J_INTEGRATION_AUDIT.md`: end-to-end consistency audit and findings.\n- `STAGE5K_BOUNDARY_HARDENING.md`: fixes for alert identity encoding, event-summary validation, and expected-pool iterable validation.
+- `STAGE5J_INTEGRATION_AUDIT.md`: end-to-end consistency audit and findings.
+- `STAGE5K_BOUNDARY_HARDENING.md`: fixes for alert identity encoding, event-summary validation, and expected-pool iterable validation.
 
 ## Core monitoring behavior
 
@@ -51,18 +52,20 @@ Zero-to-positive transitions retain the documented baseline-only behavior. Faile
 
 Recovery tests cover continuation from a restored snapshot, rejection of a completed-block replay, deterministic identifiers from the same checkpoint, and caller-state immutability after rejected input. Local acceptance was confirmed on 2026-12-29: **122 tests passed** and Python compilation passed. Snapshots remain caller-managed values; no durable storage or exactly-once delivery is provided.
 
-## Stage 5K boundary hardening\n\nStage 5K addresses all three Stage 5J findings: alert IDs now encode canonical structured components; event summaries are validated at the orchestration boundary; and expected-pool iterables are shape-checked, with duplicate and invalid IDs rejected. Regression tests cover each boundary. Local acceptance is pending.\n\n## Stage 5J integration audit
+## Stage 5K boundary hardening
+
+Stage 5K addresses all three Stage 5J findings: alert IDs now encode canonical structured components; event summaries are validated at the orchestration boundary; and expected-pool iterables are shape-checked, with duplicate and invalid IDs rejected. Regression tests cover each boundary. Local acceptance passed on 2026-12-29: **135 tests passed** and Python compilation passed.
+
+## Stage 5J integration audit
 
 The read-only end-to-end audit is documented in `STAGE5J_INTEGRATION_AUDIT.md`. It confirms the principal offline component connections and records three follow-up hardening items: unambiguous alert-ID encoding, event-summary input validation, and expected-pool iterable validation. No runtime code was changed in Stage 5J.
 
 ## Validation
 
-Latest reported local verification (2026-12-29), after pulling through commit `22a68b1`:
+Latest reported local verification (2026-12-29), after pulling through commit `1afc1cd`:
 
-- `python -m pytest -q`: **122 passed**
+- `python -m pytest -q`: **135 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
-
-The Stage 5J documentation commits are documentation-only and have not been included in that local validation run.
 
 ## Run locally
 
@@ -75,4 +78,4 @@ python -m py_compile src/*.py tests/*.py
 
 ## Current status
 
-Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, and Stage 5K implements targeted fixes for its three boundary-hardening findings; Stage 5K awaits local validation. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
+Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, and Stage 5K implements targeted fixes for all three boundary-hardening findings and has passed local validation. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
