@@ -110,7 +110,7 @@ event Fees(address indexed sender, uint256 amount0, uint256 amount1);
 - `amount0`, `amount1`: fee amounts transferred out of the pool's core balances to its PoolFees contract, in raw token units.
 - In the Basic Pool `swap()` implementation, `_update0()` and/or `_update1()` emit Fees before the reserve update. The normal log sequence for a fee-charging swap is therefore `Fees` → `Sync` → `Swap`; a zero-fee swap may omit Fees.
 - Fees is accounting context for a swap, not additional trading volume. Do not add Fees amounts to Swap input volume; doing so double-counts part of the input.
-- Preserve Fees as its own event record and associate it with the surrounding pool/transaction/log sequence. Do not assume every Fees event necessarily corresponds to a Swap without checking the transaction's other logs and call context.
+- Preserve Fees as its own event record and associate it with the surrounding pool/transaction/log sequence. Do not assume every Fees event necessarily corresponds to a Swap without checking the transaction's other logs and call context. The factory's `getFee(pool, stable)` returns the effective configured fee and supports per-pool custom overrides. If fee-rate metadata is collected, record the block reference and the exact read method. A block-end `eth_call` may not represent the fee configuration at an earlier transaction position in that same block; where this distinction matters, retain the Fees amounts as the authoritative realized-fee evidence and flag the configured-rate value as block-level context only.
 
 ### 3.5 Claim
 
@@ -131,9 +131,17 @@ event Sync(uint256 reserve0, uint256 reserve1);
 - Use Sync as reserve-state context, not as a trade or volume event.
 - Do not count Sync as volume.
 
-Ordering detail from the Basic Pool implementation: `_update()` emits `Sync`; the calling `mint()`, `burn()`, or `swap()` then emits its corresponding event. Within the same transaction, the Sync log therefore precedes the associated Mint/Burn/Swap log. The decoder should preserve log order and maintain reserve state by (block, transaction index, log index). For a fee-charging swap, the expected sequence is Fees → Sync → Swap. A prior Sync state is needed to calculate pre-event reserves for pool-relative sizing; the Sync emitted by the current operation is the post-update state. Multiple swaps against the same pool can occur in one transaction, so update the reserve state after each ordered log sequence, not once per transaction.
+Ordering detail from the Basic Pool implementation: `_update()` emits `Sync`; the calling `mint()`, `burn()`, or `swap()` then emits its corresponding event. Within the same transaction, the Sync log therefore precedes the associated Mint/Burn/Swap log. LP-token Transfer logs are emitted at their own execution points: mint transfers occur before the Mint function's Sync, and burn transfers occur before the Burn function's Sync. Preserve the complete log sequence rather than grouping only by event type. The decoder should preserve log order and maintain reserve state by (block, transaction index, log index). For a fee-charging swap, the expected sequence is Fees → Sync → Swap. A prior Sync state is needed to calculate pre-event reserves for pool-relative sizing; the Sync emitted by the current operation is the post-update state. Multiple swaps against the same pool can occur in one transaction, so update the reserve state after each ordered log sequence, not once per transaction.
 
-### 3.7 PoolCreated (factory)
+
+
+```solidity
+event Transfer(address indexed from, address indexed to, uint256 value);
+```
+
+Filter Transfer logs emitted by the pool contract itself (the Basic Pool is also its LP ERC-20 token). Preserve `from`, `to`, and raw `value`. Relevant patterns include minting from `address(0)`, transferring LP tokens into the pool before a burn, and burning LP tokens from the pool to `address(0)`. On initial liquidity creation, the first `10**3` LP units are minted to `address(1)`; subsequent liquidity is minted to the requested recipient. Interpret these logs with the pool's Mint/Burn events and exact log order. They are LP-token accounting, not swap volume.
+
+### 3.8 PoolCreated (factory)
 
 ```solidity
 event PoolCreated(
@@ -152,7 +160,7 @@ The fifth event argument is unnamed in the interface; the implementation emits `
 - `pool`: newly created pool address.
 - final uint256: pool count after creation in that factory's all-pools array.
 
-Pool discovery should begin with verified factory `PoolCreated` logs, then validate discovered pool metadata (factory, tokens, stable flag) against the deployed pool contract. Do not hardcode an assumed complete pool list. Factory addresses themselves must come from authoritative Aerodrome deployment documentation/records and be pinned per deployment/version.
+Pool discovery should begin with verified factory `PoolCreated` logs, then validate discovered pool metadata (factory, tokens, stable flag) against the deployed pool contract. Do not hardcode an assumed complete pool list. Factory addresses themselves must come from authoritative Aerodrome deployment documentation/records and be pinned per deployment/version. The factory's deployed source exposes the implementation address; verify that it is the Basic Pool implementation selected for this ABI.
 
 ## 4. Pool identity and token metadata
 
@@ -164,7 +172,9 @@ The Aerodrome contracts repository README deployment table currently lists the B
 
 Source: https://github.com/aerodrome-finance/contracts#deployment
 
-Treat this as the documented deployment candidate, not as sufficient verification by itself. Before fixture collection, confirm the address on BaseScan, verify its published source/bytecode and factory interface, and pin the exact upstream repository commit whose source corresponds to the verified deployment. Also verify the selected pool's `factory()` returns this address and that the factory recognizes it via `isPool(pool)`. If source/bytecode or deployment version cannot be matched confidently, stop and resolve that discrepancy before querying logs.
+BaseScan currently reports this address as “Source Code Verified Exact Match” and identifies its implementation as `0xA4e46b4f701c62e14DF11B48dCe76A7d793CD6d7`. The official repository README lists the same factory address and Basic Pool implementation address. Sources: https://basescan.org/address/0x420DD381b31aEf6683db6B902084cB0FFECe40Da and https://github.com/aerodrome-finance/contracts#deployment.
+
+For reproducibility, the repository snapshot inspected for this specification is pinned to Aerodrome contracts commit `1ba30815bba620f7e9faa34769ffd00c214c9b82` (2025-12-18): https://github.com/aerodrome-finance/contracts/tree/1ba30815bba620f7e9faa34769ffd00c214c9b82. This pins the source snapshot used for ABI review; it does not by itself prove that every source file in that commit is byte-for-byte the verified explorer source. Before treating the deployment/source match as final, compare the verified BaseScan source for the factory and implementation with this pinned snapshot. Also verify the selected pool's `factory()` returns this address and that the factory recognizes it via `isPool(pool)`.
 
 
 
@@ -298,13 +308,13 @@ Remaining verification gates before the fixture pass:
 3. Establish the one-day block interval and reserve seed strategy.
 4. Use read-only RPC methods only; store raw logs and provenance locally.
 
-## 11. Review questions / implementation gates
+## 11. Review outcome and remaining implementation gates
 
 Please review this specification before implementation, especially:
 
 1. Are the Basic Pool event signatures and indexed fields correct for the deployed Aerodrome version we should target?
 2. Is the interpretation of `sender`, `to`, and transaction originator appropriately cautious?
-3. Are the proposed raw volume counters and USD valuation separation sound?
+3. Are the proposed raw volume counters and USD valuation separation sound?\n4. Should unusual swaps with both input amounts nonzero or non-empty callback data be excluded from the first whale candidate calculation or simply separately classified?
 4. Is the reserve-relative whale ratio based on reconstructed pre-swap reserves the right first-pass rule?
 5. Are there additional Basic Pool events or edge cases that should be captured in the first fixture set?
 6. Which authoritative deployment registry/source should pin the exact Base factory address and implementation version?
