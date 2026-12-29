@@ -16,14 +16,15 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `src/observation_adapter.py`: Stage 5B validation and normalization of mock observations.
 - `src/alert_contract.py`: Stage 5C alert-intent, attempt, and result contract validation.
 - `src/state_store.py`: Stage 5D/5H versioned JSON-compatible state serialization, restoration, and v1-to-v2 migration.
-- `src/offline_orchestrator.py`: Stage 5E/5G/5H/5I offline cycle orchestration, boundary validation, and recovery/replay contract tests.
+- `src/offline_orchestrator.py`: Stage 5E/5G/5H/5I offline cycle orchestration, boundary validation, and recovery/replay behavior.
 - `tests/`: unit and integration-contract regression tests.
 - `STAGE5_INTEGRATION_CONTRACT.md`: component boundaries and integration principles.
 - `STAGE5E_ORCHESTRATION.md`: offline orchestration behavior and non-goals.
-- `STAGE5F_INTEGRATION_AUDIT.md`: static integration audit and findings.
+- `STAGE5F_INTEGRATION_AUDIT.md`: earlier static integration audit and findings.
 - `STAGE5G_POLICY_DECISIONS.md`: accepted policy decisions and known limitations.
 - `STAGE5H_STATE_INTEGRITY.md`: state schema migration and cross-cycle integrity rules.
 - `STAGE5I_RECOVERY_REPLAY.md`: snapshot recovery, replay boundaries, and durability limitations.
+- `STAGE5J_INTEGRATION_AUDIT.md`: end-to-end consistency audit and follow-up findings.
 
 ## Core monitoring behavior
 
@@ -48,14 +49,20 @@ Zero-to-positive transitions retain the documented baseline-only behavior. Faile
 
 ## Stage 5I recovery and replay
 
-Recovery tests cover continuation from a restored snapshot, rejection of a completed-block replay, deterministic identifiers from the same checkpoint, and caller-state immutability after rejected input. Snapshots remain caller-managed values; no durable storage or exactly-once delivery is provided. Stage 5I local acceptance is pending.
+Recovery tests cover continuation from a restored snapshot, rejection of a completed-block replay, deterministic identifiers from the same checkpoint, and caller-state immutability after rejected input. Local acceptance was confirmed on 2026-12-29: **122 tests passed** and Python compilation passed. Snapshots remain caller-managed values; no durable storage or exactly-once delivery is provided.
+
+## Stage 5J integration audit
+
+The read-only end-to-end audit is documented in `STAGE5J_INTEGRATION_AUDIT.md`. It confirms the principal offline component connections and records three follow-up hardening items: unambiguous alert-ID encoding, event-summary input validation, and expected-pool iterable validation. No runtime code was changed in Stage 5J.
 
 ## Validation
 
-Latest local verification (2026-12-29):
+Latest reported local verification (2026-12-29), after pulling through commit `22a68b1`:
 
-- `python -m pytest -q`: **118 passed**
+- `python -m pytest -q`: **122 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
+
+The Stage 5J documentation commits are documentation-only and have not been included in that local validation run.
 
 ## Run locally
 
@@ -68,4 +75,4 @@ python -m py_compile src/*.py tests/*.py
 
 ## Current status
 
-Stages 5G and 5H have passed their reported local validation gates. Stage 5I recovery/replay tests are committed and awaiting local validation. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
+Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete; three boundary-hardening findings remain for a later test-driven stage. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
