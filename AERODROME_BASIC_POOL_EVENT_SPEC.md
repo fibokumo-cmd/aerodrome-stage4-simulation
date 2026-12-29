@@ -282,7 +282,8 @@ A normalized log record should contain:
 - `token0_address`, `token1_address` (where known)
 - `stable` (where known)
 - `sender`, `recipient` (only where defined by that event)
-- all event-specific raw integer amounts (including Fees and Claim; never mix them into swap volume)\n- ERC-20 LP-token Transfer fields (`from`, `to`, `value`) for the pool contract
+- all event-specific raw integer amounts (including Fees and Claim; never mix them into swap volume)
+- ERC-20 LP-token Transfer fields (`from`, `to`, `value`) for the pool contract
 - `transaction_from` (enrichment from transaction lookup, not the log itself)
 - `transaction_hash`, `transaction_index`, `log_index`
 - `block_number`, `block_hash`
@@ -316,7 +317,8 @@ Please review this specification before implementation, especially:
 
 1. Are the Basic Pool event signatures and indexed fields correct for the deployed Aerodrome version we should target?
 2. Is the interpretation of `sender`, `to`, and transaction originator appropriately cautious?
-3. Are the proposed raw volume counters and USD valuation separation sound?\n4. Should unusual swaps with both input amounts nonzero or non-empty callback data be excluded from the first whale candidate calculation or simply separately classified?
+3. Are the proposed raw volume counters and USD valuation separation sound?
+4. Should unusual swaps with both input amounts nonzero or non-empty callback data be excluded from the first whale candidate calculation or simply separately classified?
 4. Is the reserve-relative whale ratio based on reconstructed pre-swap reserves the right first-pass rule?
 5. Are there additional Basic Pool events or edge cases that should be captured in the first fixture set?
 6. Which authoritative deployment registry/source should pin the exact Base factory address and implementation version?
