@@ -16,13 +16,14 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `src/observation_adapter.py`: Stage 5B validation and normalization of mock observations.
 - `src/alert_contract.py`: Stage 5C alert-intent, attempt, and result contract validation.
 - `src/state_store.py`: Stage 5D/5H versioned JSON-compatible state serialization, restoration, and v1-to-v2 migration.
-- `src/offline_orchestrator.py`: Stage 5E/5G/5H offline cycle orchestration and boundary validation.
+- `src/offline_orchestrator.py`: Stage 5E/5G/5H/5I offline cycle orchestration, boundary validation, and recovery/replay contract tests.
 - `tests/`: unit and integration-contract regression tests.
 - `STAGE5_INTEGRATION_CONTRACT.md`: component boundaries and integration principles.
 - `STAGE5E_ORCHESTRATION.md`: offline orchestration behavior and non-goals.
 - `STAGE5F_INTEGRATION_AUDIT.md`: static integration audit and findings.
 - `STAGE5G_POLICY_DECISIONS.md`: accepted policy decisions and known limitations.
 - `STAGE5H_STATE_INTEGRITY.md`: state schema migration and cross-cycle integrity rules.
+- `STAGE5I_RECOVERY_REPLAY.md`: snapshot recovery, replay boundaries, and durability limitations.
 
 ## Core monitoring behavior
 
@@ -45,6 +46,10 @@ State schema v2 persists `last_observed_at`; legacy v1 snapshots remain readable
 
 Zero-to-positive transitions retain the documented baseline-only behavior. Failed deliveries are recorded but do not create a retry queue or durable outbox.
 
+## Stage 5I recovery and replay
+
+Recovery tests cover continuation from a restored snapshot, rejection of a completed-block replay, deterministic identifiers from the same checkpoint, and caller-state immutability after rejected input. Snapshots remain caller-managed values; no durable storage or exactly-once delivery is provided. Stage 5I local acceptance is pending.
+
 ## Validation
 
 Latest local verification (2026-12-29):
@@ -63,4 +68,4 @@ python -m py_compile src/*.py tests/*.py
 
 ## Current status
 
-Stages 5G and 5H have passed their reported local validation gates. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
+Stages 5G and 5H have passed their reported local validation gates. Stage 5I recovery/replay tests are committed and awaiting local validation. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
