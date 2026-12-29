@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from monitor_simulator import MonitorState
+from src.monitor_simulator import MonitorState
 
 SCHEMA_VERSION = 1
 _REQUIRED_KEYS = {
