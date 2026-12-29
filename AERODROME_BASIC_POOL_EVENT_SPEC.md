@@ -213,7 +213,7 @@ For each pool and time window (initial targets: 5 minutes, 1 hour, 24 hours), re
 
 Do not add token0 and token1 raw amounts together. They are different assets and different units. Do not add input-side and output-side amounts together as a single volume number; that double-counts the same economic exchange.
 
-For a conventional one-sided-input swap, a USD volume estimate can be calculated from the input amount using a separately sourced token price. Keep it as a separate field with price source, quote timestamp/block, and confidence/provenance. Do not manufacture USD values from token decimals or assume a token symbol implies a peg. If a swap has both input amounts nonzero or otherwise unusual flow, preserve all raw fields and mark the valuation classification for explicit handling rather than silently summing both sides.
+For a conventional one-sided-input swap, a USD volume estimate can be calculated from the input amount using a separately sourced token price. Keep it as a separate field with price source, quote timestamp/block, and confidence/provenance. Do not manufacture USD values from token decimals or assume a token symbol implies a peg. If a swap has both input amounts nonzero or non-empty callback data, preserve all raw fields and classify it into a separate `unusual_flow` bucket. Count and display this bucket independently in the fixture-day summary. Do not include these records in the initial whale-candidate count; do not discard them. This is a provisional analytics policy for the first fixture review, not a claim that the events are invalid.
 
 ### 5.2 Whale candidate signal
 
@@ -261,10 +261,11 @@ Before collection:
 1. Verify the Base chain identity.
 2. Verify the chosen Aerodrome Basic Pool factory address and deployment/version from official records.
 3. Select one Basic Pool from factory-discovered pools and independently verify its factory/tokens/mode.
-4. Choose a bounded historical block interval representing approximately one day, with provider range limits respected.
-5. Query the selected pool for Swap, Mint, Burn, Fees, Claim, Sync, and ERC-20 Transfer logs. Include the factory's PoolCreated event when discovering pools.
-6. Preserve raw responses as local fixtures; do not publish provider credentials. For Swap records, optionally enrich with transaction input so the decoder can flag non-empty `data` supplied to the pool's `swap()` call. The event alone does not expose the `data` bytes.
-7. Record whether the provider supports a safe block tag. If using a recent range, use an explicit conservative block lag and record the exact block/hash boundary. Historical fixture analysis should be repeatable from saved logs without an RPC connection.
+4. Choose a bounded historical block interval representing approximately one day, with provider range limits respected. Let `start_block` be the first block in the interval.
+5. **Seed the reserve state for every selected pool with `getReserves()` via read-only `eth_call` at `start_block - 1`.** Store the returned `reserve0` and `reserve1` as a dedicated seed row, together with the pool address, chain ID, seed block number (`start_block - 1`), and the seed block hash when available. Treat this row as the pre-range reserve state. Process all fixture logs in canonical `(block_number, transaction_index, log_index)` order, updating reserve state from each applicable `Sync`. This gives the first in-range Swap a defined pre-swap reserve; do not substitute the first in-range Sync, because that is post-operation state.
+6. Query the selected pool for Swap, Mint, Burn, Fees, Claim, Sync, and ERC-20 Transfer logs. Include the factory's PoolCreated event when discovering pools.
+7. Preserve raw responses as local fixtures; do not publish provider credentials. For Swap records, optionally enrich with transaction input so the decoder can flag non-empty `data` supplied to the pool's `swap()` call. The event alone does not expose the `data` bytes.
+8. Record whether the provider supports a safe block tag. If using a recent range, use an explicit conservative block lag and record the exact block/hash boundary. Historical fixture analysis should be repeatable from saved logs without an RPC connection.
 
 A reorg/finality policy is still required before a continuous service. For this initial historical fixture exercise, record block hashes and avoid treating the newest unfinalized range as immutable.
 
@@ -275,6 +276,7 @@ A normalized log record should contain:
 - `schema_version`
 - `chain_id`
 - `event_type` (`swap`, `mint`, `burn`, `fees`, `claim`, `sync`, `transfer`, `pool_created`)
+- `flow_classification` (where applicable; e.g. `standard_swap` or `unusual_flow`; unusual-flow swaps remain stored and separately counted, but are excluded from the initial whale-candidate count)
 - `pool_address` (nullable for factory PoolCreated)
 - `factory_address` (where applicable)
 - `token0_address`, `token1_address` (where known)
@@ -319,4 +321,4 @@ Please review this specification before implementation, especially:
 5. Are there additional Basic Pool events or edge cases that should be captured in the first fixture set?
 6. Which authoritative deployment registry/source should pin the exact Base factory address and implementation version?
 
-The event contract is ready for a bounded, read-only fixture collection pass once the deployment and pool checks above are completed. Decoder implementation and continuous ingestion remain gated on fixture inspection.
+The event contract is ready for a bounded, read-only fixture collection pass once the deployment and pool checks above are completed, including the explicit `start_block - 1` reserve seed for each pool. Decoder implementation and continuous ingestion remain gated on fixture inspection.
