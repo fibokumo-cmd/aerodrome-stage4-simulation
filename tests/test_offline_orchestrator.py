@@ -208,3 +208,73 @@ def test_v1_restored_state_can_continue_and_is_upgraded():
     result = run_offline_cycle(config(), legacy_state, batch(11, 110, 100))
     assert result.state_snapshot["schema_version"] == 2
     assert result.state_snapshot["last_observed_at"] == 110
+
+
+def test_restored_snapshot_continues_from_next_completed_block():
+    first = run_offline_cycle(config(), MonitorState(), batch(10, 100, 100))
+    recovered_state = restore_state(first.state_snapshot)
+
+    second = run_offline_cycle(
+        config(), recovered_state, batch(11, 110, 120), {"pool-a": True}
+    )
+
+    assert second.poll_result.pools[0].status == "alert_delivered"
+    assert second.deliveries[0].intent.block_number == 11
+    assert second.state_snapshot["last_block"] == 11
+    assert second.state_snapshot["previous_balances"] == {"pool-a": 120}
+
+
+def test_completed_block_cannot_be_replayed_after_snapshot_restore():
+    initial = MonitorState(previous_balances={"pool-a": 100})
+    completed = run_offline_cycle(
+        config(), initial, batch(11, 110, 120), {"pool-a": True}
+    )
+    recovered_state = restore_state(completed.state_snapshot)
+
+    with pytest.raises(ValueError, match="strictly advance"):
+        run_offline_cycle(
+            config(), recovered_state, batch(11, 110, 120), {"pool-a": True}
+        )
+
+
+def test_recovery_preserves_deterministic_alert_identity():
+    initial = MonitorState(previous_balances={"pool-a": 100})
+    first = run_offline_cycle(
+        config(), initial, batch(11, 110, 120), {"pool-a": True}
+    )
+    restored_pre_cycle_state = restore_state(
+        {
+            "schema_version": 2,
+            "last_block": None,
+            "previous_balances": {"pool-a": 100},
+            "last_successful_alert_at": {},
+            "last_observed_at": None,
+        }
+    )
+    replay_from_same_checkpoint = run_offline_cycle(
+        config(), restored_pre_cycle_state, batch(11, 110, 120), {"pool-a": True}
+    )
+
+    assert first.deliveries[0].intent.alert_id == replay_from_same_checkpoint.deliveries[0].intent.alert_id
+    assert first.deliveries[0].attempt.attempt_id == replay_from_same_checkpoint.deliveries[0].attempt.attempt_id
+
+
+def test_rejected_cycle_leaves_recovery_checkpoint_unchanged():
+    checkpoint = {
+        "schema_version": 2,
+        "last_block": 10,
+        "previous_balances": {"pool-a": 100},
+        "last_successful_alert_at": {},
+        "last_observed_at": 100,
+    }
+    state = restore_state(checkpoint)
+
+    with pytest.raises(ValueError, match="delivery outcomes must be booleans"):
+        run_offline_cycle(
+            config(), state, batch(11, 110, 120), {"pool-a": "not-a-boolean"}
+        )
+
+    assert state.last_block == 10
+    assert state.previous_balances == {"pool-a": 100}
+    assert state.last_successful_alert_at == {}
+    assert state.last_observed_at == 100
