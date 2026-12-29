@@ -13,6 +13,8 @@ class MonitorState:
     last_block: int | None = None
     previous_balances: dict[str, int] = field(default_factory=dict)
     last_successful_alert_at: dict[str, int] = field(default_factory=dict)
+    # Stage 5 orchestration metadata; the Stage 4 poll algorithm does not use it.
+    last_observed_at: int | None = None
 
 
 @dataclass(frozen=True)
