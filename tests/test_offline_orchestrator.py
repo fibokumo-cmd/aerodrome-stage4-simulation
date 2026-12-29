@@ -278,3 +278,60 @@ def test_rejected_cycle_leaves_recovery_checkpoint_unchanged():
     assert state.previous_balances == {"pool-a": 100}
     assert state.last_successful_alert_at == {}
     assert state.last_observed_at == 100
+
+
+def test_alert_identifiers_have_unambiguous_component_boundaries():
+    first = run_offline_cycle(
+        [PoolConfig("2:y", 0.10, 60)],
+        MonitorState(previous_balances={"2:y": 100}),
+        ObservationBatch(
+            source="x",
+            block_number=1,
+            observed_at=10,
+            pools={"2:y": PoolObservation("2:y", balance_raw=120)},
+        ),
+        {"2:y": True},
+    )
+    second = run_offline_cycle(
+        [PoolConfig("y", 0.10, 60)],
+        MonitorState(previous_balances={"y": 100}),
+        ObservationBatch(
+            source="x:1",
+            block_number=2,
+            observed_at=10,
+            pools={"y": PoolObservation("y", balance_raw=120)},
+        ),
+        {"y": True},
+    )
+
+    first_id = first.deliveries[0].intent.alert_id
+    second_id = second.deliveries[0].intent.alert_id
+    assert first_id != second_id
+    assert first_id.startswith("offline:v2:")
+    assert second_id.startswith("offline:v2:")
+
+
+@pytest.mark.parametrize(
+    "event_summaries, message",
+    [
+        ([], "event_summaries must be a dictionary"),
+        ({"unknown-pool": ("context",)}, "unknown pool"),
+        ({"pool-a": ["context"]}, "must be a tuple"),
+        ({" ": ("context",)}, "non-empty strings"),
+    ],
+)
+def test_invalid_event_summaries_are_rejected_at_boundary(event_summaries, message):
+    with pytest.raises(ValueError, match=message):
+        run_offline_cycle(
+            config(), MonitorState(), batch(1, 100), event_summaries=event_summaries
+        )
+
+
+def test_event_summaries_are_validated_even_without_an_alert():
+    with pytest.raises(ValueError, match="unknown pool"):
+        run_offline_cycle(
+            config(),
+            MonitorState(),
+            batch(1, 100),
+            event_summaries={"retired-pool": ("context",)},
+        )
