@@ -16,38 +16,35 @@ This repository is a reconstructed offline monitoring simulator. It is not an ex
 - **Stage 5G:** conservative policy decisions and orchestration-boundary validation.
 - **Stage 5H:** state schema v2, legacy v1 migration, configuration-aware state validation, and cross-cycle timestamp continuity.
 - **Stage 5I:** offline recovery/replay tests for restored continuation, duplicate completed-block rejection, deterministic identifiers, and failure isolation.
+- **Stage 5J:** read-only end-to-end consistency audit; no runtime code changes.
 
-## Stage 5I status
+## Stage 5I acceptance
 
-Stage 5I recovery/replay tests and documentation are committed. Local acceptance is pending. The stage adds no runtime integration or persistence layer; snapshots remain caller-managed values and deterministic identifiers do not provide provider-side idempotency.
+Stage 5I was locally validated on 2026-12-29 after the local branch fast-forwarded through commit `22a68b1`:
 
-## Latest local validation
-
-On 2026-12-29, after fast-forwarding local `main` to commit `7480f27`:
-
-- `python -m pytest -q`: **118 passed**
+- `python -m pytest -q`: **122 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
 
-## Stage 5H acceptance
+The stage adds no runtime integration or persistence layer. Snapshots remain caller-managed values and deterministic identifiers do not provide provider-side idempotency.
 
-**Stage 5H is accepted for the offline simulator** based on the reported local test and compilation results.
+## Stage 5J audit conclusion
 
-The changes include:
+The audit traced observation normalization, monitoring, alert validation, snapshot serialization/restoration, and recovery/replay. The principal offline pipeline is structurally connected. Three follow-up findings are recorded in `STAGE5J_INTEGRATION_AUDIT.md`:
 
-- Persisting `last_observed_at` in schema v2.
-- Reading schema v1 snapshots and migrating them with an unknown observation timestamp.
-- Rejecting state mappings that reference pools outside the active configuration.
-- Rejecting alert timestamps later than the recorded last observation.
-- Rejecting backwards observation timestamps while permitting equal timestamps on later blocks.
-- Retaining caller-state immutability and leaving Stage 4 poll decisions unchanged.
+1. Alert identifiers concatenate unrestricted source and pool strings with delimiters, so component boundaries are not collision-proof.
+2. Event-summary inputs are not validated consistently at the orchestration boundary.
+3. The optional expected-pool iterable is not fully shape-validated.
+
+These findings are documented for a separate test-driven hardening stage. They were not silently changed during the read-only audit.
 
 ## Known limitations
 
 - Zero-to-positive balance transitions establish a new baseline rather than triggering an alert.
 - Failed delivery does not create a retryable pending alert or durable outbox.
 - A migrated v1 snapshot has no prior observation timestamp, so timestamp continuity begins with its first successful v2 cycle.
+- Snapshots are caller-managed; no durable persistence, crash-proof recovery, provider-side deduplication, or exactly-once delivery is provided.
 - The simulator has no live RPC, Telegram, wallet, database, external storage, or production deployment.
 
 ## Conclusion
 
-Stages 5G and 5H have passed their reported local validation gates. Stage 5I is awaiting local validation. Further work should remain offline and test-driven. No live integration is authorized or implied by this report.
+Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, with three documented hardening findings remaining. Further work should remain offline and test-driven. No live integration or production readiness is authorized or implied by this report.
