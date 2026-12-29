@@ -16,7 +16,7 @@ This repository is a reconstructed offline monitoring simulator. It is not an ex
 - **Stage 5G:** conservative policy decisions and orchestration-boundary validation.
 - **Stage 5H:** state schema v2, legacy v1 migration, configuration-aware state validation, and cross-cycle timestamp continuity.
 - **Stage 5I:** offline recovery/replay tests for restored continuation, duplicate completed-block rejection, deterministic identifiers, and failure isolation.
-- **Stage 5J:** read-only end-to-end consistency audit; no runtime code changes.
+- **Stage 5J:** read-only end-to-end consistency audit.\n- **Stage 5K:** boundary hardening for collision-safe alert IDs, event-summary validation, and expected-pool iterable validation.
 
 ## Stage 5I acceptance
 
@@ -27,7 +27,7 @@ Stage 5I was locally validated on 2026-12-29 after the local branch fast-forward
 
 The stage adds no runtime integration or persistence layer. Snapshots remain caller-managed values and deterministic identifiers do not provide provider-side idempotency.
 
-## Stage 5J audit conclusion
+## Stage 5K implementation status\n\nStage 5K implements fixes for all three Stage 5J findings and adds regression tests. Alert IDs now use a versioned canonical structured encoding; event-summary inputs are validated before monitoring; expected-pool iterables are checked for valid shape, members, and duplicates. Stage 4 monitoring behavior remains unchanged. Local test and compilation acceptance is pending.\n\n## Stage 5J audit conclusion
 
 The audit traced observation normalization, monitoring, alert validation, snapshot serialization/restoration, and recovery/replay. The principal offline pipeline is structurally connected. Three follow-up findings are recorded in `STAGE5J_INTEGRATION_AUDIT.md`:
 
@@ -47,4 +47,4 @@ These findings are documented for a separate test-driven hardening stage. They w
 
 ## Conclusion
 
-Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, with three documented hardening findings remaining. Further work should remain offline and test-driven. No live integration or production readiness is authorized or implied by this report.
+Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, with three documented hardening findings remaining. Stage 5K requires fresh local validation before acceptance. Further work should remain offline and test-driven. No live integration or production readiness is authorized or implied by this report.
