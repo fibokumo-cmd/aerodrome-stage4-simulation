@@ -15,6 +15,11 @@ This repository is a reconstructed offline monitoring simulator. It is not an ex
 - **Stage 5F:** static integration audit documenting unresolved risks.
 - **Stage 5G:** conservative policy decisions and orchestration-boundary validation.
 - **Stage 5H:** state schema v2, legacy v1 migration, configuration-aware state validation, and cross-cycle timestamp continuity.
+- **Stage 5I:** offline recovery/replay tests for restored continuation, duplicate completed-block rejection, deterministic identifiers, and failure isolation.
+
+## Stage 5I status
+
+Stage 5I recovery/replay tests and documentation are committed. Local acceptance is pending. The stage adds no runtime integration or persistence layer; snapshots remain caller-managed values and deterministic identifiers do not provide provider-side idempotency.
 
 ## Latest local validation
 
@@ -45,4 +50,4 @@ The changes include:
 
 ## Conclusion
 
-Stages 5G and 5H have passed their reported local validation gates. Further work should remain offline and test-driven. No live integration is authorized or implied by this report.
+Stages 5G and 5H have passed their reported local validation gates. Stage 5I is awaiting local validation. Further work should remain offline and test-driven. No live integration is authorized or implied by this report.
