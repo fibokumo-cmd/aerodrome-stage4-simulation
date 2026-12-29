@@ -17,6 +17,7 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `src/alert_contract.py`: Stage 5C alert-intent, attempt, and result contract validation.
 - `src/state_store.py`: Stage 5D/5H versioned JSON-compatible state serialization, restoration, and v1-to-v2 migration.
 - `src/offline_orchestrator.py`: Stage 5E/5G/5H/5I offline cycle orchestration, boundary validation, and recovery/replay behavior.
+- `src/chain_identity.py`: Stage 5M provider-neutral chain, block, pool, token, metric, configuration, and provenance schema.
 - `tests/`: unit and integration-contract regression tests.
 - `STAGE5_INTEGRATION_CONTRACT.md`: component boundaries and integration principles.
 - `STAGE5E_ORCHESTRATION.md`: offline orchestration behavior and non-goals.
@@ -27,6 +28,8 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `STAGE5J_INTEGRATION_AUDIT.md`: end-to-end consistency audit and findings.
 - `STAGE5K_BOUNDARY_HARDENING.md`: fixes for alert identity encoding, event-summary validation, and expected-pool iterable validation.
 - `STAGE5L_INTEGRATION_READINESS_REVIEW.md`: read-only readiness gates and recommended sequence before any external integration.
+- `STAGE5M_CHAIN_OBSERVATION_SCHEMA.md`: Stage 5M schema, validation guarantees, and deliberate boundaries.
+- `AERODROME_PROJECT_BRIEF_FOR_LAUKI.md`: project history, current scope, architecture, limitations, and product questions for Lauki.
 
 ## Core monitoring behavior
 
@@ -65,12 +68,18 @@ The read-only end-to-end audit is documented in `STAGE5J_INTEGRATION_AUDIT.md`. 
 
 Stage 5L completed a read-only architecture and operational review. External integration is **not approved**. The primary blockers are chain identity/finality and reorganization handling, durable atomic state/outbox storage, and an explicit alert retry/idempotency model. Additional gates cover provider failure semantics, configuration/time policy, observability, operational controls, and broader integration testing. The next recommended work is provider-neutral schema and simulation design; no live provider is required.
 
+## Stage 5M chain identity schema
+
+Stage 5M adds an additive, mock-only typed schema for chain namespace/reference, block number/hash/parent hash, pool and token contract identities, protocol/factory identity, metric unit/scale, configuration version, source provenance, and non-negative raw integer observations. EVM address syntax is validated and normalized to lowercase; this does not verify checksums or on-chain deployment. The schema is not yet wired to a provider or the legacy Stage 4 observation adapter. Chain finality and reorganization handling remain Stage 5N work.
+
 ## Validation
 
-Latest reported local verification (2026-12-29), after pulling through commit `1afc1cd`:
+Latest confirmed local verification before Stage 5M (2026-12-29):
 
 - `python -m pytest -q`: **135 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
+
+Stage 5M adds schema tests. Its acceptance is pending the user's local pull and validation; do not treat the new tests as passed until reported.
 
 ## Run locally
 
@@ -83,4 +92,4 @@ python -m py_compile src/*.py tests/*.py
 
 ## Current status
 
-Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, Stage 5K implements targeted fixes for all three boundary-hardening findings and has passed local validation, and Stage 5L's read-only readiness review is complete. External integration is not approved. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
+Stages 5G, 5H, 5I, and 5K have passed their reported local validation gates. Stage 5J's read-only audit is complete, Stage 5L's readiness review is complete, and Stage 5M's provider-neutral schema implementation is committed with local acceptance pending. External integration is not approved. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
