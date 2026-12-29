@@ -15,13 +15,14 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `src/monitor_simulator.py`: Stage 4 deterministic monitoring state machine.
 - `src/observation_adapter.py`: Stage 5B validation and normalization of mock observations.
 - `src/alert_contract.py`: Stage 5C alert-intent, attempt, and result contract validation.
-- `src/state_store.py`: Stage 5D versioned JSON-compatible state serialization and restoration.
-- `src/offline_orchestrator.py`: Stage 5E/5G offline cycle orchestration and boundary validation.
+- `src/state_store.py`: Stage 5D/5H versioned JSON-compatible state serialization, restoration, and v1-to-v2 migration.
+- `src/offline_orchestrator.py`: Stage 5E/5G/5H offline cycle orchestration and boundary validation.
 - `tests/`: unit and integration-contract regression tests.
 - `STAGE5_INTEGRATION_CONTRACT.md`: component boundaries and integration principles.
 - `STAGE5E_ORCHESTRATION.md`: offline orchestration behavior and non-goals.
 - `STAGE5F_INTEGRATION_AUDIT.md`: static integration audit and findings.
 - `STAGE5G_POLICY_DECISIONS.md`: accepted policy decisions and known limitations.
+- `STAGE5H_STATE_INTEGRITY.md`: state schema migration and cross-cycle integrity rules.
 
 ## Core monitoring behavior
 
@@ -36,18 +37,22 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 
 Event summaries are contextual only and do not establish causation.
 
-## Stage 5G validation boundary
+## Stage 5G/5H validation boundary
 
-Callers should enter through `run_offline_cycle()`. It validates configuration values, state and observation types, strictly increasing block numbers, nonnegative Unix-second observation timestamps, configured pool identifiers, and explicit boolean mock delivery outcomes before running the unchanged Stage 4 engine.
+Callers should enter through `run_offline_cycle()`. The orchestration boundary validates configuration values, state and observation types, strictly increasing block numbers, configured pool identifiers, and explicit boolean mock delivery outcomes.
 
-The orchestration layer rejects duplicate or stale blocks and unexpected pool IDs. Missing configured pools remain explicit read failures. Zero-to-positive transitions retain the documented baseline-only behavior. Failed deliveries are recorded but do not create a retry queue or durable outbox.
+State schema v2 persists `last_observed_at`; legacy v1 snapshots remain readable and migrate with an unknown timestamp. Across cycles, observation timestamps may stay equal but cannot move backwards. State entries for pools absent from the active configuration are rejected. The Stage 4 polling decisions remain unchanged.
+
+Zero-to-positive transitions retain the documented baseline-only behavior. Failed deliveries are recorded but do not create a retry queue or durable outbox.
 
 ## Validation
 
-Latest local verification after synchronizing `main`:
+Stage 5G local acceptance:
 
 - `python -m pytest -q`: **107 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
+
+Stage 5H changes are committed but **await local validation**.
 
 ## Run locally
 
@@ -60,4 +65,4 @@ python -m py_compile src/*.py tests/*.py
 
 ## Current status
 
-Stage 5G policy and validation work is locally verified. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
+Stage 5G is locally verified. Stage 5H state-integrity implementation is awaiting the full local test and compilation gate. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
