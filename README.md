@@ -26,6 +26,7 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `STAGE5I_RECOVERY_REPLAY.md`: snapshot recovery, replay boundaries, and durability limitations.
 - `STAGE5J_INTEGRATION_AUDIT.md`: end-to-end consistency audit and findings.
 - `STAGE5K_BOUNDARY_HARDENING.md`: fixes for alert identity encoding, event-summary validation, and expected-pool iterable validation.
+- `STAGE5L_INTEGRATION_READINESS_REVIEW.md`: read-only readiness gates and recommended sequence before any external integration.
 
 ## Core monitoring behavior
 
@@ -60,6 +61,10 @@ Stage 5K addresses all three Stage 5J findings: alert IDs now encode canonical s
 
 The read-only end-to-end audit is documented in `STAGE5J_INTEGRATION_AUDIT.md`. It confirms the principal offline component connections and records three follow-up hardening items: unambiguous alert-ID encoding, event-summary input validation, and expected-pool iterable validation. No runtime code was changed in Stage 5J.
 
+## Stage 5L integration-readiness review
+
+Stage 5L completed a read-only architecture and operational review. External integration is **not approved**. The primary blockers are chain identity/finality and reorganization handling, durable atomic state/outbox storage, and an explicit alert retry/idempotency model. Additional gates cover provider failure semantics, configuration/time policy, observability, operational controls, and broader integration testing. The next recommended work is provider-neutral schema and simulation design; no live provider is required.
+
 ## Validation
 
 Latest reported local verification (2026-12-29), after pulling through commit `1afc1cd`:
@@ -78,4 +83,4 @@ python -m py_compile src/*.py tests/*.py
 
 ## Current status
 
-Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, and Stage 5K implements targeted fixes for all three boundary-hardening findings and has passed local validation. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
+Stages 5G, 5H, and 5I have passed their reported local validation gates. Stage 5J's read-only audit is complete, Stage 5K implements targeted fixes for all three boundary-hardening findings and has passed local validation, and Stage 5L's read-only readiness review is complete. External integration is not approved. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
