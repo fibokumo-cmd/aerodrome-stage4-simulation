@@ -1,8 +1,8 @@
 # Stage 5H — State Integrity
 
-**Status:** Implemented; awaiting local test-suite acceptance  
-**Scope:** Offline state validation, timestamp continuity, and snapshot compatibility  
-**Live integrations:** None
+**Status:** Accepted — 118 tests passed and Python compilation passed locally on 2026-12-29.  
+**Scope:** Offline state validation, timestamp continuity, and snapshot compatibility.  
+**Live integrations:** None.
 
 ## Changes
 
@@ -32,7 +32,7 @@
 - Equal timestamps allowed for strictly advancing blocks.
 - Continuation from a legacy v1 state.
 
-## Acceptance gate
+## Acceptance results
 
 Run from the repository root:
 
@@ -41,4 +41,9 @@ python -m pytest -q
 python -m py_compile src/*.py tests/*.py
 ```
 
-Stage 5H is accepted only after the full local test suite and compilation checks pass.
+Reported local results on 2026-12-29:
+
+- **118 passed**
+- **Compilation passed**
+
+Stage 5H is accepted for the offline simulator. No live integration or production readiness is implied.
