@@ -14,28 +14,35 @@ This repository is a reconstructed offline monitoring simulator. It is not an ex
 - **Stage 5E:** deterministic offline orchestration.
 - **Stage 5F:** static integration audit documenting unresolved risks.
 - **Stage 5G:** conservative policy decisions and orchestration-boundary validation.
+- **Stage 5H:** state schema v2, legacy v1 migration, configuration-aware state validation, and cross-cycle timestamp continuity.
 
-## Latest local validation
+## Latest completed local validation
 
-After pulling `main` with a fast-forward update:
+Stage 5G was locally verified on 2026-12-29:
 
 - `python -m pytest -q`: **107 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
 
-These results were reported from the local Codespaces environment on 2026-12-29.
+## Stage 5H implementation status
 
-## Stage 5G acceptance
+Stage 5H code, tests, and its specification have been committed to `main`. The changes include:
 
-Stage 5G is accepted for the offline simulation based on the reported local test and compilation results. The orchestration boundary validates configuration values, state and batch types, block progression, Unix-second timestamps, configured pool identifiers, and explicit mock delivery outcomes. The original Stage 4 monitoring engine remains unchanged.
+- Persisting `last_observed_at` in schema v2.
+- Reading schema v1 snapshots and migrating them with an unknown observation timestamp.
+- Rejecting state mappings that reference pools outside the active configuration.
+- Rejecting alert timestamps later than the recorded last observation.
+- Rejecting backwards observation timestamps while permitting equal timestamps on later blocks.
+- Retaining caller-state immutability and leaving Stage 4 poll decisions unchanged.
+
+**Stage 5H is not yet accepted.** The full local test suite and compilation checks must pass after pulling the commits.
 
 ## Known limitations
 
 - Zero-to-positive balance transitions establish a new baseline rather than triggering an alert.
 - Failed delivery does not create a retryable pending alert or durable outbox.
-- Observation timestamp monotonicity across cycles is not enforced because the state schema does not persist the prior observation timestamp.
-- State snapshots are validated structurally but configuration-aware migration and compatibility remain deferred.
+- A migrated v1 snapshot has no prior observation timestamp, so timestamp continuity begins with its first successful v2 cycle.
 - The simulator has no live RPC, Telegram, wallet, database, external storage, or production deployment.
 
 ## Conclusion
 
-The offline Stage 5G implementation has passed its reported local validation gate. Further work should remain offline and test-driven until unresolved policy and durability questions are explicitly designed and tested. No live integration is authorized or implied by this report.
+Stage 5G has passed its reported local validation gate. Stage 5H remains pending local verification. Further work should remain offline and test-driven. No live integration is authorized or implied by this report.
