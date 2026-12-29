@@ -17,7 +17,64 @@ Lauki encouraged the builder to explore building on Base in this direction. The 
 
 The first reconstructed engine models pool-balance monitoring with threshold-based change detection. It does not yet decode Aerodrome swap events, attribute trades to wallets, classify whales, compute rolling volume, or identify trader intent. Those are future domain capabilities requiring explicit metric definitions and chain data sources.
 
-## 2. What the repository is
+## 2. Genesis — the earlier Railway Aerodrome/Base build
+
+The offline simulator did not begin the project. The earlier Genesis was a working-code exploration hosted through Railway in two Railway projects:
+
+- **`sweet-alignment`** — Railway project created 2026-03-20.
+- **`vigilant-connection`** — second Railway project created 2026-03-20.
+- Both used the Railway service `aerodrome-base-`, production environment, region `us-west2`.
+- Both pointed to the GitHub repository `kumo7890/aerodrome-base-`, branch `main`.
+- They were duplicate/parallel hosting attempts around the same evolving Aerodrome/Base bot, not two separate analytics products.
+
+### What the Genesis build attempted
+
+The repository history and deployment commit messages show a progression through:
+
+1. An Aerodrome Base alert bot that queried pool balances/reserves.
+2. Price calculation and token/pool lookup fixes.
+3. Whale-alert rules and monitoring of five pools.
+4. RPC handling and fallback improvements.
+5. Experiments switching data acquisition to The Graph and DexScreener.
+6. A later refactor from an Aerodrome Base Alert Bot into a Whale Alert Bot.
+7. Wallet-tracking additions and revised alert messaging.
+
+The remembered source layout included:
+
+- `main.py` — Python bot entry point (earlier work also used the name `aerodrome_alert_bot.py`).
+- `requirements.txt` — Python dependencies.
+- `index.html` — browser-facing pool/analytics dashboard with local alert rules.
+- `Dockerfile.txt`, `railway.toml.txt`, `render.yaml.txt`, and `vercel.json` — deployment/configuration artifacts. The `.txt` suffixes on Docker/Railway/Render files were a deployment concern because platform tooling expects conventional filenames; the Docker entrypoint was also previously noted as potentially stale.
+
+The bot's intended capabilities included reading Base pool data, observing reserve changes, producing Telegram alerts, and attempting wallet attribution. The dashboard was a separate presentation surface for pool reserves and alert rules. These are historical implementation intentions and repository features; they should not be interpreted as proof that every feature worked reliably in production.
+
+### Railway deployment evidence and current status
+
+A live read of the connected Railway account on 2026-12-29 confirmed both project records and their production services. The deployment history contains multiple revisions of the same repository. Examples of recorded commit messages include:
+
+- `50dc9ec` — fixed price-calculation refactor.
+- `1d56772` — whale alerts, price-calculation fixes, polling and pool-search changes.
+- `f1519b3` — The Graph data-source experiment.
+- `b520213` — DexScreener pool-data experiment.
+- `f6fcf42` — five-pool monitoring, whale detection and RPC fallback work.
+- `15cf31f` — refactor from Aerodrome Base Alert Bot to Whale Alert Bot.
+- `ba5c6b8` — wallet-tracking enhancement and alert-message changes.
+
+**Current Railway status at the time of inspection:** the two Railway projects and their service records still exist, but the deployment records returned for both projects were in `REMOVED` status. No active deployment URL was returned. Therefore, the historical Railway work is real project history, but this inspection does not establish that the bot is currently running.
+
+### How Genesis relates to the current simulator
+
+The lineage is:
+
+`Base/Aerodrome bot + dashboard (Railway Genesis)`
+→ `monitoring behavior isolated and reconstructed offline`
+→ `Stage 5 integration contracts, validation, state, orchestration and audits`
+→ `Stage 5M provider-neutral chain identity schema`
+→ `future chain-consistent, provider-backed analytics`.
+
+The current `aerodrome-stage4-simulation` repository is a separate reconstruction/hardening effort. It should not be represented as the same source tree as `kumo7890/aerodrome-base-`, nor as a direct continuation that has already integrated the earlier bot's live RPC, Telegram or dashboard code. The two codebases should be compared and reconciled deliberately before any attempt to merge or revive the Genesis implementation.
+
+## 3. What the current repository is
 
 Repository: `fibokumo-cmd/aerodrome-stage4-simulation`
 
@@ -25,7 +82,7 @@ It is a Python 3.10+ offline simulator. Inputs are synthetic fixtures; outcomes 
 
 The repository was created to preserve and progressively harden a monitoring design while keeping provider integration separate from the core decision logic. It should not be described as an official Aerodrome repository or an implementation supplied by Aerodrome.
 
-## 3. Current architecture
+## 4. Current architecture
 
 ### Stage 4 — monitoring state machine
 
@@ -90,7 +147,7 @@ Adds a provider-neutral typed schema for chain identity, block number/hash/paren
 
 It is still mock-only and does not fetch chain data.
 
-## 4. What has been tested
+## 5. What has been tested
 
 Before Stage 5M, the user reported local acceptance of Stage 5K:
 
@@ -99,7 +156,7 @@ Before Stage 5M, the user reported local acceptance of Stage 5K:
 
 Stage 5L was a read-only review. Stage 5M adds new schema tests; its final test count and acceptance must be updated after the user pulls the commit and runs the commands. Do not report the Stage 5M suite as passed until that result is available.
 
-## 5. Current limitations and design decisions
+## 6. Current limitations and design decisions
 
 - No Base RPC or indexer connection.
 - No Aerodrome factory/pool deployment verification.
@@ -114,7 +171,7 @@ Stage 5L was a read-only review. Stage 5M adds new schema tests; its final test 
 
 Important behavior still requiring an explicit product decision: a zero-to-positive balance transition establishes a new baseline rather than generating a normal relative-change alert. Failed delivery does not create an automatic retry. These semantics are documented and should not be silently changed.
 
-## 6. What remains before any live read-only integration
+## 7. What remains before any live read-only integration
 
 The staged plan is:
 
@@ -126,7 +183,7 @@ The staged plan is:
 
 Only after a separate explicit readiness review should a narrowly scoped read-only staging adapter be considered. It should not have wallet or transaction capabilities.
 
-## 7. Questions where Lauki's original context would be valuable
+## 8. Questions where Lauki's original context would be valuable
 
 Please help clarify the intended product requirements—not assume the current simulator already implements them:
 
@@ -139,7 +196,7 @@ Please help clarify the intended product requirements—not assume the current s
 7. What authoritative data source and historical coverage are appropriate for Base, and what are its rate limits/costs?
 8. How should reorgs, duplicate events, missing logs, and provider disagreement affect published metrics?
 
-## 8. Suggested next collaboration
+## 9. Suggested next collaboration
 
 Lauki can review this brief and help refine the target analytics model while the repository continues through offline correctness stages. The most useful next input is a concrete event/metric specification: exact definitions for whale activity, volume, pool identity, time windows, and alert criteria.
 
