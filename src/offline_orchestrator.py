@@ -74,10 +74,11 @@ def run_offline_cycle(
 ) -> OrchestrationResult:
     """Run one deterministic cycle using explicit synthetic inputs.
 
-    Observation timestamps are Unix seconds. Blocks must strictly advance
-    between cycles; replaying the same block is rejected. A missing delivery
-    outcome suppresses delivery; explicit booleans are mock outcomes only.
-    The caller's state is copied and never mutated. No I/O occurs.
+    Observation timestamps are Unix seconds and may remain equal across
+    successive blocks, but may not move backwards. Blocks must strictly
+    advance. Restored state must refer only to currently configured pools.
+    A missing delivery outcome suppresses delivery; explicit booleans are
+    mock outcomes only. The caller's state is copied and never mutated.
     """
     configured_names = _validate_configs(configs)
     if not isinstance(state, MonitorState):
@@ -95,12 +96,34 @@ def run_offline_cycle(
 
     # Validate/copy the incoming state so callers' state is not mutated.
     initial_state = restore_state(serialize_state(state))
+    state_pool_ids = (
+        set(initial_state.previous_balances)
+        | set(initial_state.last_successful_alert_at)
+    )
+    unknown_state_pools = state_pool_ids - configured_names
+    if unknown_state_pools:
+        raise ValueError(
+            f"state contains unconfigured pools: {sorted(unknown_state_pools)!r}"
+        )
+
+    if initial_state.last_observed_at is not None:
+        if any(
+            timestamp > initial_state.last_observed_at
+            for timestamp in initial_state.last_successful_alert_at.values()
+        ):
+            raise ValueError("alert timestamp cannot exceed last observation timestamp")
+
     if type(batch.block_number) is not int or batch.block_number < 0:
         raise ValueError("block_number must be a non-negative integer")
     if initial_state.last_block is not None and batch.block_number <= initial_state.last_block:
         raise ValueError("block number must strictly advance; duplicate or stale block")
     if type(batch.observed_at) is not int or batch.observed_at < 0:
         raise ValueError("observed_at must be a non-negative Unix timestamp in seconds")
+    if (
+        initial_state.last_observed_at is not None
+        and batch.observed_at < initial_state.last_observed_at
+    ):
+        raise ValueError("observed_at must not move backwards across cycles")
 
     if not isinstance(batch.pools, dict):
         raise ValueError("pools must be a dictionary")
@@ -118,6 +141,8 @@ def run_offline_cycle(
         delivery_results=outcomes,
         event_summaries=event_summaries,
     )
+    # The Stage 4 poll engine remains unaware of orchestration timestamps.
+    poll_result.state.last_observed_at = observation.observed_at
 
     records: list[DeliveryRecord] = []
     for pool_result in poll_result.pools:
