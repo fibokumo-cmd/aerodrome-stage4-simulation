@@ -30,6 +30,7 @@ The project does not connect to blockchain RPC endpoints, Telegram, wallets, dat
 - `STAGE5L_INTEGRATION_READINESS_REVIEW.md`: read-only readiness gates and recommended sequence before any external integration.
 - `STAGE5M_CHAIN_OBSERVATION_SCHEMA.md`: Stage 5M schema, validation guarantees, and deliberate boundaries.
 - `AERODROME_PROJECT_BRIEF_FOR_LAUKI.md`: project history, current scope, architecture, limitations, and product questions for Lauki.
+- `AERODROME_BASIC_POOL_EVENT_SPEC.md`: draft Basic Pool event ABI, attribution boundaries, raw volume and whale-signal semantics, factory discovery, and historical fixture contract for Lauki review.
 
 ## Core monitoring behavior
 
