@@ -1,0 +1,105 @@
+import pytest
+
+from src.alert_contract import AlertIntent
+from src.monitor_simulator import MonitorState, PoolConfig
+from src.observation_adapter import ObservationBatch, PoolObservation
+from src.offline_orchestrator import run_offline_cycle
+
+
+def config():
+    return [PoolConfig("pool-a", 0.10, 60)]
+
+
+def batch(block, at, balance=100, source="fixture"):
+    return ObservationBatch(
+        source=source,
+        block_number=block,
+        observed_at=at,
+        pools={"pool-a": PoolObservation("pool-a", balance_raw=balance)},
+    )
+
+
+def test_first_cycle_sets_baseline_and_returns_snapshot():
+    result = run_offline_cycle(config(), MonitorState(), batch(10, 100))
+    assert result.poll_result.pools[0].status == "baseline_set"
+    assert result.deliveries == ()
+    assert result.state_snapshot["last_block"] == 10
+    assert result.state_snapshot["previous_balances"] == {"pool-a": 100}
+
+
+def test_successful_mock_delivery_creates_valid_record():
+    state = MonitorState(previous_balances={"pool-a": 100})
+    result = run_offline_cycle(config(), state, batch(11, 110, 120), {"pool-a": True})
+    assert result.poll_result.pools[0].status == "alert_delivered"
+    assert len(result.deliveries) == 1
+    record = result.deliveries[0]
+    assert isinstance(record.intent, AlertIntent)
+    assert record.result.succeeded is True
+    assert record.intent.change_fraction == pytest.approx(0.20)
+    assert result.state_snapshot["last_successful_alert_at"] == {"pool-a": 110}
+
+
+def test_failed_mock_delivery_is_recorded_without_advancing_cooldown():
+    state = MonitorState(previous_balances={"pool-a": 100})
+    result = run_offline_cycle(config(), state, batch(11, 110, 120), {"pool-a": False})
+    assert result.poll_result.pools[0].status == "delivery_failed"
+    assert len(result.deliveries) == 1
+    assert result.deliveries[0].result.succeeded is False
+    assert result.deliveries[0].result.reason
+    assert result.state_snapshot["last_successful_alert_at"] == {}
+
+
+def test_missing_delivery_outcome_suppresses_and_creates_no_attempt():
+    state = MonitorState(previous_balances={"pool-a": 100})
+    result = run_offline_cycle(config(), state, batch(11, 110, 120))
+    assert result.poll_result.pools[0].status == "delivery_suppressed"
+    assert result.deliveries == ()
+
+
+def test_read_error_is_not_converted_to_zero():
+    observation = ObservationBatch(
+        source="fixture",
+        block_number=11,
+        observed_at=110,
+        pools={"pool-a": PoolObservation("pool-a", read_error="fixture read failure")},
+    )
+    state = MonitorState(previous_balances={"pool-a": 100})
+    result = run_offline_cycle(config(), state, observation)
+    assert result.observation.balances_raw == {}
+    assert result.observation.read_errors["pool-a"] == "fixture read failure"
+    assert result.state_snapshot["previous_balances"] == {"pool-a": 100}
+    assert result.poll_result.pools[0].status == "read_failed"
+
+
+def test_incoming_state_is_not_mutated():
+    state = MonitorState(previous_balances={"pool-a": 100})
+    run_offline_cycle(config(), state, batch(11, 110, 105))
+    assert state.last_block is None
+    assert state.previous_balances == {"pool-a": 100}
+
+
+def test_identifiers_are_deterministic_for_same_inputs():
+    state = MonitorState(previous_balances={"pool-a": 100})
+    first = run_offline_cycle(config(), state, batch(11, 110, 120), {"pool-a": True})
+    second = run_offline_cycle(config(), state, batch(11, 110, 120), {"pool-a": True})
+    assert first.deliveries[0] == second.deliveries[0]
+
+
+def test_unknown_pool_delivery_outcome_is_rejected():
+    with pytest.raises(ValueError, match="unknown pool"):
+        run_offline_cycle(config(), MonitorState(), batch(10, 100), {"pool-x": True})
+
+
+def test_non_boolean_delivery_outcome_is_rejected():
+    with pytest.raises(ValueError, match="booleans"):
+        run_offline_cycle(config(), MonitorState(), batch(10, 100), {"pool-a": 1})
+
+
+def test_event_summaries_remain_context_only():
+    state = MonitorState(previous_balances={"pool-a": 100})
+    result = run_offline_cycle(
+        config(), state, batch(11, 110, 120), {"pool-a": True},
+        event_summaries={"pool-a": ("synthetic event",)},
+    )
+    assert result.poll_result.pools[0].status == "alert_delivered"
+    assert "does not prove causation" in result.poll_result.pools[0].note
