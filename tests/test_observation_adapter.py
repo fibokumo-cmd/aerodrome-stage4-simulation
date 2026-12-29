@@ -155,3 +155,32 @@ def test_rejects_invalid_batch_metadata(field_values):
 
     with pytest.raises(ValueError):
         adapt_observation(batch)
+
+
+@pytest.mark.parametrize(
+    "expected_pool_ids",
+    [
+        "WETH/USDC",
+        b"WETH/USDC",
+        7,
+        [""],
+        [None],
+        ["pool-a", "pool-a"],
+    ],
+)
+def test_rejects_invalid_expected_pool_id_collections(expected_pool_ids):
+    batch = ObservationBatch("fixture", 42, 100, {})
+    with pytest.raises(ValueError, match="expected_pool_ids|expected pool id"):
+        adapt_observation(batch, expected_pool_ids=expected_pool_ids)
+
+
+def test_expected_pool_ids_accepts_a_generator():
+    batch = ObservationBatch("fixture", 42, 100, {})
+    expected = (pool_id for pool_id in ("pool-a", "pool-b"))
+
+    adapted = adapt_observation(batch, expected_pool_ids=expected)
+
+    assert adapted.read_errors == {
+        "pool-a": "Observation missing from batch",
+        "pool-b": "Observation missing from batch",
+    }
