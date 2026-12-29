@@ -47,12 +47,10 @@ Zero-to-positive transitions retain the documented baseline-only behavior. Faile
 
 ## Validation
 
-Stage 5G local acceptance:
+Latest local verification (2026-12-29):
 
-- `python -m pytest -q`: **107 passed**
+- `python -m pytest -q`: **118 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
-
-Stage 5H changes are committed but **await local validation**.
 
 ## Run locally
 
@@ -65,4 +63,4 @@ python -m py_compile src/*.py tests/*.py
 
 ## Current status
 
-Stage 5G is locally verified. Stage 5H state-integrity implementation is awaiting the full local test and compilation gate. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
+Stages 5G and 5H have passed their reported local validation gates. This remains an offline simulation. Live providers, durable external storage, automatic retries, and production deployment are out of scope.
