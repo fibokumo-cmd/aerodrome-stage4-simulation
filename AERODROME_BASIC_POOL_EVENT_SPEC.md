@@ -308,7 +308,7 @@ Remaining verification gates before the fixture pass:
 
 1. Match the deployed Base PoolFactory and Basic Pool implementation to verified BaseScan source/bytecode and pin the corresponding repository commit.
 2. Choose a pool discovered from that verified factory and validate its `factory()`, `token0()`, `token1()`, `stable()`, and factory `isPool()` result.
-3. Establish the one-day block interval and reserve seed strategy.
+3. Establish the one-day block interval and execute the specified `getReserves()` seed at `start_block - 1` for each selected pool.
 4. Use read-only RPC methods only; store raw logs and provenance locally.
 
 ## 11. Review outcome and remaining implementation gates
@@ -318,9 +318,9 @@ Please review this specification before implementation, especially:
 1. Are the Basic Pool event signatures and indexed fields correct for the deployed Aerodrome version we should target?
 2. Is the interpretation of `sender`, `to`, and transaction originator appropriately cautious?
 3. Are the proposed raw volume counters and USD valuation separation sound?
-4. Should unusual swaps with both input amounts nonzero or non-empty callback data be excluded from the first whale candidate calculation or simply separately classified?
-4. Is the reserve-relative whale ratio based on reconstructed pre-swap reserves the right first-pass rule?
-5. Are there additional Basic Pool events or edge cases that should be captured in the first fixture set?
-6. Which authoritative deployment registry/source should pin the exact Base factory address and implementation version?
+4. Confirm the fixture-day summary reports `unusual_flow` separately and excludes that bucket from the initial whale-candidate count.
+5. Is the reserve-relative whale ratio based on reconstructed pre-swap reserves the right first-pass rule?
+6. Are there additional Basic Pool events or edge cases that should be captured in the first fixture set?
+7. Which authoritative deployment registry/source should pin the exact Base factory address and implementation version?
 
 The event contract is ready for a bounded, read-only fixture collection pass once the deployment and pool checks above are completed, including the explicit `start_block - 1` reserve seed for each pool. Decoder implementation and continuous ingestion remain gated on fixture inspection.
