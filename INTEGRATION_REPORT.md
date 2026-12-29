@@ -18,6 +18,7 @@ This repository is a reconstructed offline monitoring simulator. It is not an ex
 - **Stage 5I:** offline recovery/replay tests for restored continuation, duplicate completed-block rejection, deterministic identifiers, and failure isolation.
 - **Stage 5J:** read-only end-to-end consistency audit.
 - **Stage 5K:** boundary hardening for collision-safe alert IDs, event-summary validation, and expected-pool iterable validation.
+- **Stage 5L:** read-only integration-readiness review; no runtime changes.
 
 ## Stage 5I acceptance
 
@@ -42,6 +43,10 @@ The audit traced observation normalization, monitoring, alert validation, snapsh
 
 These findings were addressed in Stage 5K and covered by regression tests.
 
+## Stage 5L readiness decision
+
+Stage 5L completed a read-only review and did not change runtime source. External integration is **not approved**. The principal blockers are missing chain/block-hash identity and reorganization/finality policy, lack of durable atomic checkpoints and an alert outbox, and no selected retry/idempotency model for real delivery. Further gates cover provider error handling and resource limits, configuration/time semantics, observability/privacy, operational safety, and provider/persistence/chaos testing. Recommended next work is specification-first and mock-only.
+
 ## Known limitations
 
 - Zero-to-positive balance transitions establish a new baseline rather than triggering an alert.
@@ -52,4 +57,4 @@ These findings were addressed in Stage 5K and covered by regression tests.
 
 ## Conclusion
 
-Stages 5G, 5H, 5I, and 5K have passed their reported local validation gates. Stage 5J's read-only audit is complete and all three findings were resolved in Stage 5K. Further work should remain offline and test-driven. No live integration or production readiness is authorized or implied by this report.
+Stages 5G, 5H, 5I, and 5K have passed their reported local validation gates. Stage 5J's read-only audit is complete and all three findings were resolved in Stage 5K. Further work should remain offline and test-driven. Stage 5L explicitly withholds integration approval pending the listed readiness gates. No live integration or production readiness is authorized or implied by this report.
