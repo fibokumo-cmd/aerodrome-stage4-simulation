@@ -25,6 +25,7 @@ def test_first_cycle_sets_baseline_and_returns_snapshot():
     assert result.deliveries == ()
     assert result.state_snapshot["last_block"] == 10
     assert result.state_snapshot["previous_balances"] == {"pool-a": 100}
+    assert result.state_snapshot["last_observed_at"] == 100
 
 
 def test_successful_mock_delivery_creates_valid_record():
@@ -72,10 +73,11 @@ def test_read_error_is_not_converted_to_zero():
 
 
 def test_incoming_state_is_not_mutated():
-    state = MonitorState(last_block=10, previous_balances={"pool-a": 100})
+    state = MonitorState(last_block=10, previous_balances={"pool-a": 100}, last_observed_at=100)
     run_offline_cycle(config(), state, batch(11, 110, 105))
     assert state.last_block == 10
     assert state.previous_balances == {"pool-a": 100}
+    assert state.last_observed_at == 100
 
 
 def test_identifiers_are_deterministic_for_same_inputs():
@@ -155,3 +157,46 @@ def test_zero_balance_remains_a_baseline_boundary():
     result = run_offline_cycle(config(), state, batch(2, 101, 1000), {"pool-a": True})
     assert result.poll_result.pools[0].status == "baseline_set"
     assert result.deliveries == ()
+
+
+def test_state_pool_ids_must_match_current_configuration():
+    state = MonitorState(previous_balances={"pool-retired": 5})
+    with pytest.raises(ValueError, match="state contains unconfigured pools"):
+        run_offline_cycle(config(), state, batch(1, 100))
+
+
+def test_alert_timestamp_cannot_exceed_last_observation_timestamp():
+    state = MonitorState(
+        previous_balances={"pool-a": 100},
+        last_successful_alert_at={"pool-a": 120},
+        last_observed_at=110,
+    )
+    with pytest.raises(ValueError, match="alert timestamp"):
+        run_offline_cycle(config(), state, batch(1, 130))
+
+
+def test_observation_timestamp_cannot_move_backwards():
+    state = MonitorState(
+        last_block=10,
+        previous_balances={"pool-a": 100},
+        last_observed_at=120,
+    )
+    with pytest.raises(ValueError, match="must not move backwards"):
+        run_offline_cycle(config(), state, batch(11, 119))
+
+
+def test_equal_observation_timestamp_is_allowed_for_later_block():
+    state = MonitorState(
+        last_block=10,
+        previous_balances={"pool-a": 100},
+        last_observed_at=120,
+    )
+    result = run_offline_cycle(config(), state, batch(11, 120, 100))
+    assert result.state_snapshot["last_observed_at"] == 120
+
+
+def test_v1_restored_state_can_continue_and_is_upgraded():
+    legacy_state = MonitorState(last_block=10, previous_balances={"pool-a": 100})
+    result = run_offline_cycle(config(), legacy_state, batch(11, 110, 100))
+    assert result.state_snapshot["schema_version"] == 2
+    assert result.state_snapshot["last_observed_at"] == 110
