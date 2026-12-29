@@ -1,6 +1,6 @@
 # Stage 5K — Integration Boundary Hardening
 
-**Status:** Implemented; local acceptance validation pending.  
+**Status:** Accepted; local validation passed on 2026-12-29.  
 **Scope:** Address Stage 5J findings J-01, J-02, and J-03.  
 **Stage 4 monitoring engine:** Unchanged.  
 **Live integrations:** None.
@@ -45,7 +45,7 @@ Run from the repository root:
     python -m pytest -q
     python -m py_compile src/*.py tests/*.py
 
-Acceptance remains pending until these commands pass in the Codespace after pulling the commits.
+Acceptance result (2026-12-29, commit `1afc1cd`): `python -m pytest -q` reported **135 passed**; `python -m py_compile src/*.py tests/*.py` passed.
 
 ## Boundaries
 
