@@ -16,16 +16,18 @@ This repository is a reconstructed offline monitoring simulator. It is not an ex
 - **Stage 5G:** conservative policy decisions and orchestration-boundary validation.
 - **Stage 5H:** state schema v2, legacy v1 migration, configuration-aware state validation, and cross-cycle timestamp continuity.
 
-## Latest completed local validation
+## Latest local validation
 
-Stage 5G was locally verified on 2026-12-29:
+On 2026-12-29, after fast-forwarding local `main` to commit `7480f27`:
 
-- `python -m pytest -q`: **107 passed**
+- `python -m pytest -q`: **118 passed**
 - `python -m py_compile src/*.py tests/*.py`: **passed**
 
-## Stage 5H implementation status
+## Stage 5H acceptance
 
-Stage 5H code, tests, and its specification have been committed to `main`. The changes include:
+**Stage 5H is accepted for the offline simulator** based on the reported local test and compilation results.
+
+The changes include:
 
 - Persisting `last_observed_at` in schema v2.
 - Reading schema v1 snapshots and migrating them with an unknown observation timestamp.
@@ -33,8 +35,6 @@ Stage 5H code, tests, and its specification have been committed to `main`. The c
 - Rejecting alert timestamps later than the recorded last observation.
 - Rejecting backwards observation timestamps while permitting equal timestamps on later blocks.
 - Retaining caller-state immutability and leaving Stage 4 poll decisions unchanged.
-
-**Stage 5H is not yet accepted.** The full local test suite and compilation checks must pass after pulling the commits.
 
 ## Known limitations
 
@@ -45,4 +45,4 @@ Stage 5H code, tests, and its specification have been committed to `main`. The c
 
 ## Conclusion
 
-Stage 5G has passed its reported local validation gate. Stage 5H remains pending local verification. Further work should remain offline and test-driven. No live integration is authorized or implied by this report.
+Stages 5G and 5H have passed their reported local validation gates. Further work should remain offline and test-driven. No live integration is authorized or implied by this report.
