@@ -1,6 +1,6 @@
 # Stage 5I — Recovery and Replay Validation
 
-**Status:** Implemented; local acceptance validation pending.  
+**Status:** Accepted — 122 tests passed and Python compilation passed locally on 2026-12-29.  
 **Scope:** Offline snapshot recovery, completed-block replay rejection, deterministic identity, and failure isolation.  
 **Live integrations:** None.
 
@@ -15,6 +15,13 @@ The simulator exposes a versioned state snapshot as a return value. A caller can
 3. **Stable deterministic identity:** replaying the same synthetic input from the same pre-cycle checkpoint produces the same alert and attempt identifiers.
 4. **Failure isolation:** rejected orchestration input leaves the caller's checkpoint state unchanged.
 
+## Acceptance results
+
+After pulling local `main` through commit `22a68b1` on 2026-12-29:
+
+- `python -m pytest -q`: **122 passed**
+- `python -m py_compile src/*.py tests/*.py`: **passed**
+
 ## Important limits
 
 - A returned snapshot is only an in-memory value until the caller stores it. The simulator itself does not guarantee durable recovery after process termination.
@@ -23,12 +30,3 @@ The simulator exposes a versioned state snapshot as a return value. A caller can
 - Delivery failures remain recorded mock outcomes and do not create automatic retries.
 - The Stage 4 polling algorithm and alert decisions remain unchanged.
 - No RPC, Telegram, wallet, database, file persistence, queue, or production service is introduced.
-
-## Acceptance commands
-
-Run from the repository root:
-
-    python -m pytest -q
-    python -m py_compile src/*.py tests/*.py
-
-Acceptance is pending the local test and compilation results after pulling the Stage 5I commits.
